@@ -1,0 +1,34 @@
+name: Build MMDVM-Host Windows x64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install Eclipse Mosquitto development libraries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = 'https://mosquitto.org/files/binary/win64/mosquitto-2.1.4-install-windows-x64.exe'
+          $installer = Join-Path $env:RUNNER_TEMP 'mosquitto-installer.exe'
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $process = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Mosquitto installer failed: $($process.ExitCode)" }
+          $dev = 'C:\Program Files\mosquitto\devel'
+          if (-not (Test-Path "$dev\mosquitto.lib") -or -not (Test-Path "$dev\mosquitto.h")) {
+            throw 'Required Mosquitto SDK files were not installed'
+          }
+
+      - name: Set GitVersion.h
+        shell: pwsh
+        run: |
