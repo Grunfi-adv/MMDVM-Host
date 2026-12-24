@@ -29,6 +29,19 @@ jobs:
             throw 'Required Mosquitto SDK files were not installed'
           }
 
+      - name: Install JSON and cJSON C++ headers
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $include = Join-Path $env:GITHUB_WORKSPACE 'third_party'
+          New-Item -ItemType Directory -Path (Join-Path $include 'nlohmann') -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $include 'cjson') -Force | Out-Null
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/nlohmann/json/v3.11.3/single_include/nlohmann/json.hpp' -OutFile (Join-Path $include 'nlohmann/json.hpp')
+          Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/DaveGamble/cJSON/v1.7.19/cJSON.h' -OutFile (Join-Path $include 'cjson/cJSON.h')
+          if (-not (Test-Path (Join-Path $include 'nlohmann/json.hpp')) -or -not (Test-Path (Join-Path $include 'cjson/cJSON.h'))) {
+            throw 'JSON dependency headers missing'
+          }
+
       - name: Set GitVersion.h
         shell: pwsh
         run: |
@@ -41,6 +54,8 @@ jobs:
       - name: Compile Release x64
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $env:CL = '/I"' + (Join-Path $env:GITHUB_WORKSPACE 'third_party') + '"'
           msbuild MMDVM-Host.sln /m /p:Configuration=Release /p:Platform=x64 /v:minimal /nologo
           if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit code $LASTEXITCODE" }
 
