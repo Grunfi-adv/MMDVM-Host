@@ -19,7 +19,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $url = 'https://mosquitto.org/files/binary/win64/mosquitto-2.1.4-install-windows-x64.exe'
+          $url = 'https://mosquitto.org/files/binary/win64/mosquitto-2.0.22-install-windows-x64.exe'
           $installer = Join-Path $env:RUNNER_TEMP 'mosquitto-installer.exe'
           Invoke-WebRequest -Uri $url -OutFile $installer
           $process = Start-Process -FilePath $installer -ArgumentList '/S' -Wait -PassThru
