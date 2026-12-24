@@ -32,3 +32,43 @@ jobs:
       - name: Set GitVersion.h
         shell: pwsh
         run: |
+          $version = 'const char *gitversion = "' + $env:GITHUB_SHA + '";'
+          Set-Content -Path GitVersion.h -Value $version -Encoding ascii
+
+      - name: Set up Visual Studio MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Compile Release x64
+        shell: pwsh
+        run: |
+          msbuild MMDVM-Host.sln /m /p:Configuration=Release /p:Platform=x64 /v:minimal /nologo
+          if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit code $LASTEXITCODE" }
+
+      - name: Package EXE, configuration and DLLs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-ChildItem -Path . -Filter 'MMDVM-Host.exe' -File -Recurse |
+            Where-Object { $_.FullName -match '[\\/]Release[\\/]' } |
+            Select-Object -First 1
+          if (-not $exe) { throw 'Release MMDVM-Host.exe not found after build' }
+
+          $dist = Join-Path $env:RUNNER_TEMP 'MMDVM-Host-Windows-x64'
+          New-Item -ItemType Directory -Path $dist -Force | Out-Null
+          Copy-Item -LiteralPath $exe.FullName -Destination $dist
+          Copy-Item -Path 'MMDVM-Host.ini' -Destination $dist
+          $mosquitto = 'C:\Program Files\mosquitto'
+          Get-ChildItem -Path $mosquitto -Filter '*.dll' -File |
+            Copy-Item -Destination $dist
+          if (-not (Get-ChildItem -Path $dist -Filter '*mosquitto*.dll' -File)) {
+            throw 'Mosquitto runtime DLL missing from package'
+          }
+          Get-ChildItem -Path $dist | Select-Object Name, Length | Format-Table
+
+      - name: Upload Windows x64 package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MMDVM-Host-Windows-x64
+          path: ${{ runner.temp }}/MMDVM-Host-Windows-x64/
+          if-no-files-found: error
+          retention-days: 30
